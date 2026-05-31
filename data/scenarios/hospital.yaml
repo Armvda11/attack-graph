@@ -1,0 +1,92 @@
+# Topologie reseau -- Hopital regional "MedCenter"
+# Architecture plus petite : serveur web patient, poste infirmier, serveur medical, DC
+description: "Hopital MedCenter -- reseau medical avec acces patient et dossiers sensibles"
+
+zones:
+  - id: internet
+    label: Internet
+    color: "#e74c3c"
+
+  - id: dmz
+    label: DMZ Portail Patient
+    color: "#e67e22"
+
+  - id: lan_medical
+    label: LAN Medical
+    color: "#3498db"
+
+  - id: domain_ctrl
+    label: Controleur de Domaine
+    color: "#1abc9c"
+
+firewall_rules:
+  - src: internet
+    dst: dmz
+    ports: [443, 8080]
+    label: "HTTPS portail patient"
+
+  - src: dmz
+    dst: lan_medical
+    ports: [3306, 445]
+    label: "Acces base patients"
+
+  - src: lan_medical
+    dst: domain_ctrl
+    ports: [389, 88, 445]
+    label: "Auth domaine"
+
+hosts:
+  # --- DMZ ---
+  - id: portail01
+    label: "portail01 (Apache + Log4j)"
+    ip: "10.10.1.10"
+    zone: dmz
+    os: "Ubuntu 20.04"
+    services:
+      - { name: apache2, port: 443, version: "2.4.49", protocol: https }
+      - { name: log4j-app, port: 8080, version: "2.14.1", protocol: http }
+    cves: [CVE-2021-44228, CVE-2021-41773]
+    crown_jewel: false
+
+  # --- LAN Medical ---
+  - id: dossiers01
+    label: "dossiers01 (MySQL dossiers patients)"
+    ip: "192.168.50.10"
+    zone: lan_medical
+    os: "Ubuntu 20.04"
+    services:
+      - { name: mysql, port: 3306, version: "8.0.26", protocol: mysql }
+      - { name: smb, port: 445, version: "3.1.1", protocol: smb }
+    cves: [CVE-2020-0796]
+    crown_jewel: false
+
+  - id: poste_infirmier01
+    label: "poste_infirmier01 (Windows 10)"
+    ip: "192.168.50.20"
+    zone: lan_medical
+    os: "Windows 10 21H2"
+    services:
+      - { name: smb, port: 445, version: "3.1.1", protocol: smb }
+      - { name: rdp, port: 3389, version: "10.0", protocol: rdp }
+    cves: [CVE-2021-34527]
+    crown_jewel: false
+
+  # --- DC ---
+  - id: dc_med01
+    label: "dc_med01 (Active Directory Hopital)"
+    ip: "192.168.100.10"
+    zone: domain_ctrl
+    os: "Windows Server 2016"
+    services:
+      - { name: ldap, port: 389, version: "3.0", protocol: ldap }
+      - { name: kerberos, port: 88, version: "5.0", protocol: kerberos }
+      - { name: smb, port: 445, version: "3.1.1", protocol: smb }
+    cves: [CVE-2020-1472, CVE-2021-42278]
+    crown_jewel: true
+
+credentials:
+  - id: cred_med_user
+    type: ntlm
+    privilege: user
+    label: "Compte infirmier domaine"
+    found_on: [poste_infirmier01]

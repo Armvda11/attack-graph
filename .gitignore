@@ -1,0 +1,14 @@
+.venv/
+__pycache__/
+*.pyc
+scan_results/
+docker-compose.yml
+.trivy-cache/
+# Artefacts generés — output/ entier sauf report.txt
+output/index.html
+output/graph_data.json
+output/sparql_results.json
+output/attack_graph.ttl
+# Fichiers generes par --scan
+data/network_topology_scanned.yaml
+data/vulnerabilities_scanned.json

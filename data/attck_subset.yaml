@@ -1,0 +1,94 @@
+# Sous-ensemble MITRE ATT&CK utilisé dans le projet
+# Source : MITRE ATT&CK Enterprise v14, extrait manuel des techniques pertinentes
+# Format allégé — seules les propriétés utiles au moteur de règles sont conservées
+
+techniques:
+  - id: T1190
+    name: "Exploit Public-Facing Application"
+    tactic: initial_access
+    description: "Adversaries exploit vulnerabilities in internet-facing applications."
+    data_sources: ["Application Log", "Network Traffic"]
+
+  - id: T1059.004
+    name: "Command and Scripting Interpreter: Unix Shell"
+    tactic: execution
+    description: "Execute commands via Unix shell interpreter."
+    data_sources: ["Process Creation", "Command Execution"]
+
+  - id: T1068
+    name: "Exploitation for Privilege Escalation"
+    tactic: privilege_escalation
+    description: "Exploit software vulnerabilities to elevate privileges."
+    data_sources: ["Process Creation", "Kernel Module Load"]
+
+  - id: T1547.012
+    name: "Boot or Logon Autostart: Print Processors"
+    tactic: privilege_escalation
+    description: "Abuse Windows Print Spooler to execute code with SYSTEM privileges."
+    data_sources: ["Windows Registry", "Module Load"]
+
+  - id: T1210
+    name: "Exploitation of Remote Services"
+    tactic: lateral_movement
+    description: "Exploit remote services (SMB, RDP, etc.) to move laterally."
+    data_sources: ["Network Traffic", "Application Log"]
+
+  - id: T1558
+    name: "Steal or Forge Kerberos Tickets"
+    tactic: credential_access
+    description: "Steal or forge Kerberos tickets for authentication."
+    data_sources: ["Active Directory Logs", "Windows Event"]
+
+  - id: T1558.004
+    name: "AS-REP Roasting / sAMAccountName Spoofing"
+    tactic: credential_access
+    description: "Abuse Kerberos pre-authentication weaknesses."
+    data_sources: ["Active Directory Logs"]
+
+  - id: T1078
+    name: "Valid Accounts"
+    tactic: lateral_movement
+    description: "Use valid credentials obtained to access systems."
+    data_sources: ["Authentication Logs", "Windows Event"]
+
+  - id: T1110
+    name: "Brute Force"
+    tactic: credential_access
+    description: "Try many passwords/credentials to gain access."
+    data_sources: ["Authentication Logs"]
+
+  - id: T1592
+    name: "Gather Victim Host Information"
+    tactic: reconnaissance
+    description: "Gather information about victim hosts for targeting."
+    data_sources: ["Network Traffic", "Internet Scan"]
+
+  - id: T1083
+    name: "File and Directory Discovery"
+    tactic: discovery
+    description: "Enumerate files and directories on a system."
+    data_sources: ["Process Creation", "File System"]
+
+  - id: T1134
+    name: "Access Token Manipulation"
+    tactic: privilege_escalation
+    description: "Manipulate access tokens to operate under a different user context."
+    data_sources: ["Process Creation", "Windows Event"]
+
+  - id: T1003
+    name: "OS Credential Dumping"
+    tactic: credential_access
+    description: "Dump credentials from OS and software (LSASS, SAM, etc.)."
+    data_sources: ["Process Access", "Windows Event"]
+
+  - id: T1021.002
+    name: "Remote Services: SMB/Windows Admin Shares"
+    tactic: lateral_movement
+    description: "Use SMB and Windows admin shares to move laterally."
+    data_sources: ["Network Traffic", "Authentication Logs"]
+
+  - id: T1041
+    name: "Exfiltration Over C2 Channel"
+    tactic: exfiltration
+    description: "Exfiltrate data via the command and control channel."
+    data_sources: ["Network Traffic", "Command Execution"]

@@ -1,0 +1,175 @@
+# Topologie réseau simulée — Entreprise fictive "CorpNet"
+# Réaliste pour un contexte opérateur télécoms / SI d'entreprise
+
+zones:
+  - id: internet
+    label: Internet
+    color: "#e74c3c"
+
+  - id: dmz
+    label: DMZ
+    color: "#e67e22"
+
+  - id: lan_users
+    label: LAN Utilisateurs
+    color: "#3498db"
+
+  - id: lan_servers
+    label: LAN Serveurs
+    color: "#9b59b6"
+
+  - id: domain_ctrl
+    label: Contrôleur de Domaine
+    color: "#1abc9c"
+
+# Règles de pare-feu : src peut atteindre dst sur les ports donnés
+firewall_rules:
+  - src: internet
+    dst: dmz
+    ports: [80, 443, 8080]
+    label: "HTTP/HTTPS public"
+
+  - src: dmz
+    dst: lan_servers
+    ports: [3306, 5432, 6379]
+    label: "DB access depuis DMZ"
+
+  - src: lan_users
+    dst: dmz
+    ports: [80, 443]
+    label: "Utilisateurs → Web"
+
+  - src: lan_users
+    dst: lan_servers
+    ports: [22, 445, 139, 3389]
+    label: "SMB/SSH/RDP interne"
+
+  - src: lan_servers
+    dst: domain_ctrl
+    ports: [389, 636, 88, 445]
+    label: "LDAP/Kerberos"
+
+  - src: lan_users
+    dst: domain_ctrl
+    ports: [389, 445, 88]
+    label: "Auth domaine"
+
+  - src: dmz
+    dst: internet
+    ports: [53, 80, 443]
+    label: "DNS + updates"
+
+hosts:
+  # --- DMZ ---
+  - id: web01
+    label: "web01 (Apache)"
+    ip: "10.0.1.10"
+    zone: dmz
+    os: "Ubuntu 20.04"
+    services:
+      - { name: apache2, port: 80, version: "2.4.49", protocol: http }
+      - { name: apache2, port: 443, version: "2.4.49", protocol: https }
+      - { name: log4j-app, port: 8080, version: "2.14.1", protocol: http }
+    cves: [CVE-2021-41773, CVE-2021-44228]
+    crown_jewel: false
+
+  - id: mail01
+    label: "mail01 (Exim)"
+    ip: "10.0.1.20"
+    zone: dmz
+    os: "Ubuntu 18.04"
+    services:
+      - { name: exim, port: 25, version: "4.89", protocol: smtp }
+      - { name: dovecot, port: 143, version: "2.3.7", protocol: imap }
+    cves: [CVE-2019-10149]
+    crown_jewel: false
+
+  # --- LAN Utilisateurs ---
+  - id: ws01
+    label: "ws01 (Windows 10)"
+    ip: "192.168.1.101"
+    zone: lan_users
+    os: "Windows 10 21H2"
+    services:
+      - { name: smb, port: 445, version: "3.1.1", protocol: smb }
+      - { name: rdp, port: 3389, version: "10.0", protocol: rdp }
+    cves: [CVE-2021-34527]
+    crown_jewel: false
+
+  - id: ws02
+    label: "ws02 (Windows 10)"
+    ip: "192.168.1.102"
+    zone: lan_users
+    os: "Windows 10 20H2"
+    services:
+      - { name: smb, port: 445, version: "3.1.1", protocol: smb }
+    cves: []
+    crown_jewel: false
+
+  # --- LAN Serveurs ---
+  - id: db01
+    label: "db01 (MySQL)"
+    ip: "192.168.10.10"
+    zone: lan_servers
+    os: "Ubuntu 20.04"
+    services:
+      - { name: mysql, port: 3306, version: "8.0.26", protocol: mysql }
+      - { name: openssh, port: 22, version: "7.4", protocol: ssh }
+    cves: [CVE-2021-27928, CVE-2016-6210]
+    crown_jewel: false
+
+  - id: fileserver01
+    label: "fileserver01 (Samba)"
+    ip: "192.168.10.20"
+    zone: lan_servers
+    os: "Windows Server 2016"
+    services:
+      - { name: smb, port: 445, version: "3.1.1", protocol: smb }
+      - { name: rdp, port: 3389, version: "10.0", protocol: rdp }
+    cves: [CVE-2021-34527, CVE-2020-0796]
+    crown_jewel: false
+
+  - id: app01
+    label: "app01 (Java Spring)"
+    ip: "192.168.10.30"
+    zone: lan_servers
+    os: "Ubuntu 20.04"
+    services:
+      - { name: spring-app, port: 8080, version: "2.5.6", protocol: http }
+      - { name: openssh, port: 22, version: "7.4", protocol: ssh }
+    cves: [CVE-2022-22965, CVE-2016-6210]
+    crown_jewel: false
+
+  # --- Contrôleur de Domaine ---
+  - id: dc01
+    label: "dc01 (Active Directory)"
+    ip: "192.168.20.10"
+    zone: domain_ctrl
+    os: "Windows Server 2019"
+    services:
+      - { name: ldap, port: 389, version: "3.0", protocol: ldap }
+      - { name: kerberos, port: 88, version: "5.0", protocol: kerberos }
+      - { name: smb, port: 445, version: "3.1.1", protocol: smb }
+      - { name: dns, port: 53, version: "9.11", protocol: dns }
+    cves: [CVE-2020-1472, CVE-2021-42278]
+    crown_jewel: true
+
+# Credential sets potentiellement compromissibles (découvertes via dump mémoire etc.)
+credentials:
+  - id: cred_domain_user
+    type: ntlm
+    privilege: user
+    domain: true
+    label: "Compte domaine standard"
+
+  - id: cred_local_admin
+    type: ntlm
+    privilege: local_admin
+    domain: false
+    label: "Admin local (même hash sur plusieurs postes)"
+
+  - id: cred_svc_db
+    type: plaintext
+    privilege: db_admin
+    domain: false
+    label: "Compte service MySQL"

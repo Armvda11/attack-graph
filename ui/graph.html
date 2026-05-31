@@ -1,0 +1,481 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Attack Graph</title>
+<script src="https://d3js.org/d3.v7.min.js"></script>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#0d1117;--surface:#161b22;--border:#30363d;
+  --muted:#8b949e;--text:#c9d1d9;--bright:#f0f6fc;
+  --red:#e74c3c;--orange:#e67e22;--yellow:#e8b84b;--blue:#1f6feb;--green:#2ea043
+}
+body{font-family:'Segoe UI',system-ui,sans-serif;background:var(--bg);color:var(--text);height:100vh;display:flex;flex-direction:column;overflow:hidden}
+
+/* Header */
+header{background:var(--surface);border-bottom:1px solid var(--border);padding:10px 20px;display:flex;align-items:center;gap:12px;flex-shrink:0}
+header h1{font-size:14px;font-weight:700;color:var(--bright);letter-spacing:.02em}
+.badge{font-size:10px;font-weight:600;padding:2px 9px;border-radius:10px;background:#1a2a3a;color:#58a6ff;border:1px solid #1f6feb44}
+.header-right{margin-left:auto;font-size:11px;color:var(--muted)}
+
+/* Layout */
+.layout{display:flex;flex:1;overflow:hidden}
+
+/* Sidebar */
+.sidebar{width:280px;background:var(--surface);border-right:1px solid var(--border);display:flex;flex-direction:column;overflow:hidden;flex-shrink:0}
+.tabs{display:flex;border-bottom:1px solid var(--border);flex-shrink:0}
+.tab{flex:1;padding:9px 6px;font-size:11px;font-weight:600;text-align:center;cursor:pointer;color:var(--muted);border-bottom:2px solid transparent;transition:color .15s,border-color .15s;user-select:none}
+.tab:hover{color:var(--text)}
+.tab.active{color:var(--bright);border-bottom-color:var(--blue)}
+.tab-panel{display:none;flex-direction:column;flex:1;overflow:hidden}
+.tab-panel.active{display:flex}
+.scroll{overflow-y:auto;flex:1}
+.scroll::-webkit-scrollbar{width:4px}
+.scroll::-webkit-scrollbar-thumb{background:var(--border);border-radius:2px}
+
+/* Legend */
+.legend{padding:10px 14px;border-bottom:1px solid var(--border);flex-shrink:0}
+.leg-row{display:flex;align-items:center;gap:8px;font-size:11px;color:var(--text);margin-bottom:3px}
+.ldot{width:10px;height:10px;border-radius:50%;flex-shrink:0}
+
+/* Section label */
+.section-label{padding:8px 14px 4px;font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);flex-shrink:0}
+
+/* Path cards */
+.path-card{padding:10px 14px;border-bottom:1px solid #21262d;cursor:pointer;transition:background .12s;border-left:3px solid transparent}
+.path-card:hover{background:#1a2130}
+.path-card.active{background:#1a2130;border-left-color:var(--red)}
+.pc-header{font-size:10px;color:var(--muted);margin-bottom:6px}
+.pc-step{display:flex;align-items:flex-start;gap:6px;font-size:11px;margin-bottom:4px;padding:4px 6px;background:#0d1117;border-radius:4px}
+.pc-arrow{color:var(--muted);flex-shrink:0;padding-top:1px}
+.pc-dst{color:var(--bright);font-weight:600;flex-shrink:0}
+.pc-cve{color:#58a6ff;font-size:10px;flex:1}
+
+/* Patch cards */
+.patch-card{padding:10px 14px;border-bottom:1px solid #21262d;cursor:pointer;transition:background .12s;border-left:3px solid transparent}
+.patch-card:hover{background:#1a2130}
+.patch-card.selected{background:#1a2130;border-left-color:var(--green)}
+.patch-top{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}
+.patch-cve{font-size:12px;font-weight:700;color:var(--bright);font-family:monospace}
+.patch-pct{font-size:11px;font-weight:700;padding:2px 8px;border-radius:10px}
+.patch-pct.crit{background:#3d1818;color:#f85149}
+.patch-pct.high{background:#3a2510;color:#e67e22}
+.patch-pct.med{background:#1a2d18;color:#3fb950}
+.patch-bar{height:3px;background:#21262d;border-radius:2px;overflow:hidden}
+.patch-bar-fill{height:100%;border-radius:2px;transition:width .3s}
+.patch-detail{font-size:10px;color:var(--muted);margin-top:4px}
+
+/* Canvas */
+.canvas-area{flex:1;position:relative;overflow:hidden}
+#svg{width:100%;height:100%;background:var(--bg)}
+
+/* Zone background bands */
+.zone-band{opacity:.025}
+
+/* Graph elements */
+.link{fill:none;stroke-width:1.8px;opacity:.55;transition:opacity .2s,stroke-width .2s}
+.link.dimmed{opacity:.05}
+.link.hl-path{opacity:1!important;stroke-width:2.5px!important;marker-end:url(#ar-yellow)!important}
+.link.hl-patch{opacity:.5!important;stroke-width:2px!important;stroke-dasharray:5,3;marker-end:url(#ar-green)!important}
+
+.node-g{cursor:pointer}
+.node-g circle{stroke-width:2px;transition:filter .15s}
+.node-g:hover circle{filter:brightness(1.25)}
+.node-g text.label{font-size:10px;fill:var(--text);text-anchor:middle;dominant-baseline:hanging;pointer-events:none;paint-order:stroke;stroke:var(--bg);stroke-width:4px}
+.node-g text.sublabel{font-size:9px;fill:var(--muted);text-anchor:middle;pointer-events:none}
+
+.crown-ring{fill:none;stroke:var(--yellow);stroke-width:2px;stroke-dasharray:4,3;animation:spin 12s linear infinite}
+@keyframes spin{from{stroke-dashoffset:0}to{stroke-dashoffset:40}}
+
+/* Tooltip */
+#tip{position:absolute;background:#1c2128;border:1px solid var(--border);border-radius:8px;padding:10px 14px;font-size:11px;pointer-events:none;opacity:0;max-width:260px;z-index:100;box-shadow:0 6px 24px #0009;transition:opacity .1s}
+.tip-title{font-weight:700;color:var(--bright);font-size:12px;margin-bottom:5px}
+.tip-row{color:var(--muted);margin-top:2px;line-height:1.4}
+.tip-row b{color:var(--text)}
+.tip-sep{border-top:1px solid var(--border);margin:5px 0}
+.tip-crown{color:var(--yellow);font-size:10px;font-weight:600}
+
+/* Controls */
+.controls{position:absolute;bottom:14px;right:14px;display:flex;gap:6px}
+.btn{background:var(--surface);border:1px solid var(--border);color:var(--text);padding:5px 12px;border-radius:6px;font-size:11px;cursor:pointer;transition:background .12s}
+.btn:hover{background:#21262d}
+.btn.on{background:var(--blue);border-color:var(--blue);color:#fff}
+
+/* Zone labels overlay */
+.zone-labels{position:absolute;top:0;left:0;right:0;pointer-events:none;display:flex;height:100%}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Attack Graph</h1>
+  <span class="badge" id="h-badge">-- chemins</span>
+  <span class="header-right">Cliquez sur une carte pour mettre le chemin en evidence</span>
+</header>
+
+<div class="layout">
+  <div class="sidebar">
+    <div class="tabs">
+      <div class="tab active" data-tab="chemins">Chemins</div>
+      <div class="tab" data-tab="patchage">Patchage</div>
+    </div>
+
+    <div class="tab-panel active" id="tab-chemins">
+      <div class="legend">
+        <div class="leg-row"><div class="ldot" style="background:#95a5a6"></div>Point de depart</div>
+        <div class="leg-row"><div class="ldot" style="background:#3498db"></div>Acces utilisateur</div>
+        <div class="leg-row"><div class="ldot" style="background:#e67e22"></div>Admin local</div>
+        <div class="leg-row"><div class="ldot" style="background:#e74c3c"></div>Domain Admin (cible finale)</div>
+      </div>
+      <div class="section-label">Chemins vers le Domain Controller</div>
+      <div class="scroll" id="path-list"></div>
+    </div>
+
+    <div class="tab-panel" id="tab-patchage">
+      <div class="section-label">Simulation : que se passe-t-il si on patche cette CVE ?</div>
+      <div class="scroll" id="patch-list"></div>
+    </div>
+  </div>
+
+  <div class="canvas-area">
+    <svg id="svg"></svg>
+    <div id="tip"></div>
+    <div class="controls">
+      <button class="btn" id="btn-labels">CVE sur les aretes</button>
+      <button class="btn" id="btn-reset">Repositionner</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ── Variables globales ───────────────────────────────────────────────────────
+let highlightFn = null;
+
+// ── Chargement des donnees ───────────────────────────────────────────────────
+if (typeof INLINE_DATA !== 'undefined') {
+  init(INLINE_DATA);
+} else {
+  fetch('../output/graph_data.json')
+    .then(r => { if (!r.ok) throw new Error('graph_data.json introuvable'); return r.json(); })
+    .then(init)
+    .catch(err => {
+      document.querySelector('.canvas-area').innerHTML =
+        '<div style="padding:40px;color:var(--red);line-height:1.8">' +
+        'Erreur : ' + err.message + '<br><br>' +
+        'Ouvrez <b>output/index.html</b> apres <code>uv run main.py</code></div>';
+    });
+}
+
+// ── Init ─────────────────────────────────────────────────────────────────────
+function init(data) {
+  const nodes = data.nodes || [];
+  const edges = data.edges || [];
+  const paths = data.attack_paths || [];
+  const counterfactuals = data.counterfactuals || [];
+
+  document.getElementById('h-badge').textContent = paths.length + ' chemins';
+
+  buildPathList(paths);
+  buildPatchList(counterfactuals);
+  buildGraph(nodes, edges, paths);
+  setupTabs();
+}
+
+// ── Helpers ──────────────────────────────────────────────────────────────────
+function cleanHost(stateId) {
+  // "state_fileserver01_local_admin" -> "fileserver01"
+  return stateId
+    .replace(/^state_/, '')
+    .replace(/_(none|credential|user|local_admin|domain_admin)$/, '');
+}
+
+// ── Chemins ──────────────────────────────────────────────────────────────────
+function buildPathList(paths) {
+  const list = document.getElementById('path-list');
+
+  paths.forEach((p, i) => {
+    const card = document.createElement('div');
+    card.className = 'path-card' + (i === 0 ? ' active' : '');
+
+    let stepsHtml = '';
+    (p.steps || []).forEach(s => {
+      const dst = cleanHost(s.to);
+      stepsHtml +=
+        '<div class="pc-step">' +
+        '<span class="pc-arrow">&#8594;</span>' +
+        '<span class="pc-dst">' + dst + '</span>' +
+        '<span class="pc-cve">[' + s.vuln_id + ']</span>' +
+        '</div>';
+    });
+
+    card.innerHTML =
+      '<div class="pc-header">Chemin #' + (i + 1) + ' &mdash; ' + (p.steps || []).length + ' etapes</div>' +
+      stepsHtml;
+
+    card.addEventListener('click', () => {
+      document.querySelectorAll('.path-card').forEach(c => c.classList.remove('active'));
+      card.classList.add('active');
+      if (highlightFn) highlightFn('path', p.path);
+    });
+
+    list.appendChild(card);
+  });
+}
+
+// ── Patchage ─────────────────────────────────────────────────────────────────
+function buildPatchList(counterfactuals) {
+  const list = document.getElementById('patch-list');
+
+  counterfactuals.forEach(cf => {
+    const pct = cf.pct_reduction;
+    const cls = pct >= 75 ? 'crit' : pct >= 40 ? 'high' : 'med';
+    const color = pct >= 75 ? '#f85149' : pct >= 40 ? '#e67e22' : '#3fb950';
+
+    const card = document.createElement('div');
+    card.className = 'patch-card';
+    card.innerHTML =
+      '<div class="patch-top">' +
+        '<span class="patch-cve">' + cf.cve_id + '</span>' +
+        '<span class="patch-pct ' + cls + '">-' + pct + '%</span>' +
+      '</div>' +
+      '<div class="patch-bar"><div class="patch-bar-fill" style="width:' + pct + '%;background:' + color + '"></div></div>' +
+      '<div class="patch-detail">Bloque ' + cf.paths_blocked + '/' + cf.paths_before + ' chemins d\'attaque</div>';
+
+    card.addEventListener('click', () => {
+      document.querySelectorAll('.patch-card').forEach(c => c.classList.remove('selected'));
+      card.classList.add('selected');
+      if (highlightFn) highlightFn('patch', cf.cve_id);
+    });
+
+    list.appendChild(card);
+  });
+}
+
+// ── Tabs ─────────────────────────────────────────────────────────────────────
+function setupTabs() {
+  document.querySelectorAll('.tab').forEach(tab => {
+    tab.addEventListener('click', () => {
+      document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+      document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+      tab.classList.add('active');
+      document.getElementById('tab-' + tab.dataset.tab).classList.add('active');
+    });
+  });
+}
+
+// ── Graphe D3 ────────────────────────────────────────────────────────────────
+function buildGraph(nodes, edges, paths) {
+  const svg = d3.select('#svg');
+  const W = svg.node().clientWidth;
+  const H = svg.node().clientHeight;
+
+  // Marqueurs de fleches
+  const defs = svg.append('defs');
+  [
+    {id:'ar-default', color:'#444'},
+    {id:'ar-yellow',  color:'#e8b84b'},
+    {id:'ar-green',   color:'#2ea043'},
+  ].forEach(({id, color}) => {
+    defs.append('marker')
+      .attr('id', id).attr('viewBox','0 -5 10 10')
+      .attr('refX', 22).attr('refY', 0)
+      .attr('markerWidth', 6).attr('markerHeight', 6).attr('orient','auto')
+      .append('path').attr('d','M0,-5L10,0L0,5').attr('fill', color);
+  });
+
+  const g = svg.append('g');
+
+  // Zoom + pan
+  svg.call(d3.zoom().scaleExtent([.1,6]).on('zoom', e => g.attr('transform', e.transform)));
+
+  // Positions initiales deterministes par zone + offset vertical par index
+  const ZONE_X = {
+    __internet__: .08,
+    internet:     .08,
+    dmz:          .30,
+    lan_users:    .52,
+    lan_medical:  .52,
+    lan_servers:  .60,
+    domain_ctrl:  .90,
+  };
+  const ZONE_Y_SPREAD = {__internet__:.5, internet:.5, dmz:.5, lan_users:.5, lan_medical:.5, lan_servers:.5, domain_ctrl:.5};
+
+  // Grouper les noeuds par zone pour les espacer verticalement
+  const byZone = {};
+  nodes.forEach(n => {
+    if (!byZone[n.zone]) byZone[n.zone] = [];
+    byZone[n.zone].push(n);
+  });
+  nodes.forEach(n => {
+    const zNodes = byZone[n.zone] || [n];
+    const idx = zNodes.indexOf(n);
+    const spread = Math.max(zNodes.length - 1, 1);
+    const yBase = ZONE_Y_SPREAD[n.zone] || .5;
+    n.x = (ZONE_X[n.zone] || .5) * W;
+    n.y = (yBase + (idx / spread - .5) * .5) * H;
+    // Fixer Internet et DC pour qu'ils ne bougent pas
+    if (n.zone === 'internet' || n.zone === '__internet__' || n.host_id === '__internet__') {
+      n.fx = 0.08 * W; n.fy = 0.5 * H;
+    }
+    if (n.zone === 'domain_ctrl') { n.fx = 0.90 * W; n.fy = 0.5 * H; }
+  });
+
+  // Simulation physique
+  const sim = d3.forceSimulation(nodes)
+    .force('link', d3.forceLink(edges).id(d => d.id).distance(120).strength(.6))
+    .force('charge', d3.forceManyBody().strength(-350))
+    .force('x', d3.forceX(d => (ZONE_X[d.zone] || .5) * W).strength(.2))
+    .force('y', d3.forceY(d => {
+      const zNodes = byZone[d.zone] || [d];
+      const idx = zNodes.indexOf(d);
+      const spread = Math.max(zNodes.length - 1, 1);
+      return (.5 + (idx / spread - .5) * .5) * H;
+    }).strength(.15))
+    .force('collision', d3.forceCollide(38));
+
+  // Aretes
+  const link = g.append('g').attr('class','links').selectAll('line')
+    .data(edges).join('line')
+    .attr('class','link')
+    .attr('marker-end','url(#ar-default)')
+    .attr('stroke', d => {
+      const c = d.cvss || 0;
+      return c >= 9.5 ? '#c0392b' : c >= 9 ? '#e74c3c' : c >= 7 ? '#e67e22' : '#444';
+    });
+
+  // Etiquettes CVE (cachees par defaut)
+  const edgeLbls = g.append('g').selectAll('text').data(edges).join('text')
+    .attr('class','edge-lbl')
+    .attr('text-anchor','middle').attr('font-size','9').attr('fill','#555')
+    .attr('paint-order','stroke').attr('stroke','#0d1117').attr('stroke-width','4')
+    .attr('visibility','hidden')
+    .text(d => d.vuln_id ? d.vuln_id.replace('CVE-','') : '');
+
+  // Anneaux crown jewel
+  const crownRings = g.append('g').selectAll('circle')
+    .data(nodes.filter(n => n.is_crown_jewel)).join('circle')
+    .attr('class','crown-ring').attr('r', 26);
+
+  // Noeuds
+  const nodeG = g.append('g').attr('class','nodes').selectAll('g')
+    .data(nodes).join('g').attr('class','node-g')
+    .call(d3.drag()
+      .on('start', (e,d) => { if(!e.active) sim.alphaTarget(.2).restart(); d.fx=d.x; d.fy=d.y; })
+      .on('drag',  (e,d) => { d.fx=e.x; d.fy=e.y; })
+      .on('end',   (e,d) => { if(!e.active) sim.alphaTarget(0); d.fx=null; d.fy=null; }));
+
+  nodeG.append('circle')
+    .attr('r', d => d.is_crown_jewel ? 22 : d.host_id === '__internet__' ? 16 : 14)
+    .attr('fill', d => d.color || '#555')
+    .attr('stroke', d => d.is_crown_jewel ? '#e8b84b' : '#1a1f2a')
+    .attr('stroke-width', d => d.is_crown_jewel ? 3 : 1.5);
+
+  nodeG.append('text').attr('class','label').attr('dy','26')
+    .text(d => d.host_id === '__internet__' ? 'Internet' : d.host_id);
+
+  // Tooltip
+  const tip = document.getElementById('tip');
+
+  nodeG.on('mouseover', (ev, d) => {
+    const privLabels = {none:'Aucun', credential:'Credential', user:'Utilisateur', local_admin:'Admin local', domain_admin:'Domain Admin'};
+    tip.style.opacity = '1';
+    tip.innerHTML =
+      '<div class="tip-title">' + (d.host_id === '__internet__' ? 'Internet' : d.host_id) + '</div>' +
+      '<div class="tip-row">Zone : <b>' + (d.zone || '--') + '</b></div>' +
+      '<div class="tip-row">Privilege : <b>' + (privLabels[d.privilege] || d.privilege) + '</b></div>' +
+      '<div class="tip-row">Dans <b>' + Math.round(d.criticality * 100) + '%</b> des chemins</div>' +
+      (d.is_crown_jewel ? '<div class="tip-sep"></div><div class="tip-crown">Cible finale de l\'attaquant</div>' : '');
+  }).on('mousemove', ev => {
+    tip.style.left = (ev.offsetX + 16) + 'px';
+    tip.style.top  = Math.max(0, ev.offsetY - 60) + 'px';
+  }).on('mouseout', () => tip.style.opacity = '0');
+
+  link.on('mouseover', (ev, d) => {
+    tip.style.opacity = '1';
+    tip.innerHTML =
+      '<div class="tip-title">' + (d.vuln_id || '--') + '</div>' +
+      '<div class="tip-row">CVSS : <b style="color:#e74c3c">' + (d.cvss || '--') + '/10</b></div>' +
+      '<div class="tip-row">' + (d.description || '').slice(0, 120) + '</div>';
+  }).on('mousemove', ev => {
+    tip.style.left = (ev.offsetX + 16) + 'px';
+    tip.style.top  = Math.max(0, ev.offsetY - 60) + 'px';
+  }).on('mouseout', () => tip.style.opacity = '0');
+
+  // Tick
+  sim.on('tick', () => {
+    link
+      .attr('x1', d => d.source.x).attr('y1', d => d.source.y)
+      .attr('x2', d => d.target.x).attr('y2', d => d.target.y);
+    edgeLbls
+      .attr('x', d => (d.source.x + d.target.x) / 2)
+      .attr('y', d => (d.source.y + d.target.y) / 2 - 5);
+    nodeG.attr('transform', d => 'translate(' + d.x + ',' + d.y + ')');
+    crownRings.attr('cx', d => d.x).attr('cy', d => d.y);
+  });
+
+  // ── Fonctions de mise en evidence ────────────────────────────────────────
+  function resetHL() {
+    link.classed('hl-path hl-patch dimmed', false)
+      .attr('stroke', d => {
+        const c = d.cvss || 0;
+        return c >= 9.5 ? '#c0392b' : c >= 9 ? '#e74c3c' : c >= 7 ? '#e67e22' : '#444';
+      })
+      .attr('marker-end','url(#ar-default)');
+    nodeG.style('opacity', 1);
+  }
+
+  function hlPath(pathIds) {
+    resetHL();
+    if (!pathIds || pathIds.length < 2) return;
+    const edgeSet = new Set();
+    for (let i = 0; i < pathIds.length - 1; i++)
+      edgeSet.add(pathIds[i] + '>' + pathIds[i+1]);
+
+    link
+      .classed('hl-path',  d => edgeSet.has((d.source.id||d.source) + '>' + (d.target.id||d.target)))
+      .classed('dimmed',   d => !edgeSet.has((d.source.id||d.source) + '>' + (d.target.id||d.target)))
+      .attr('stroke', d =>
+        edgeSet.has((d.source.id||d.source) + '>' + (d.target.id||d.target)) ? '#e8b84b' : '#444')
+      .attr('marker-end', d =>
+        edgeSet.has((d.source.id||d.source) + '>' + (d.target.id||d.target)) ? 'url(#ar-yellow)' : 'url(#ar-default)');
+  }
+
+  function hlPatch(cveId) {
+    resetHL();
+    link
+      .classed('hl-patch', d => d.vuln_id === cveId)
+      .classed('dimmed',   d => d.vuln_id !== cveId)
+      .attr('stroke', d => d.vuln_id === cveId ? '#2ea043' : '#444')
+      .attr('marker-end', d => d.vuln_id === cveId ? 'url(#ar-green)' : 'url(#ar-default)');
+  }
+
+  highlightFn = (mode, payload) => {
+    if (mode === 'path')  hlPath(payload);
+    if (mode === 'patch') hlPatch(payload);
+  };
+
+  // Chemin #1 mis en evidence au demarrage
+  if (paths.length) {
+    setTimeout(() => hlPath(paths[0].path), 500);
+  }
+
+  // ── Boutons ───────────────────────────────────────────────────────────────
+  let showLabels = false;
+  document.getElementById('btn-labels').addEventListener('click', function() {
+    showLabels = !showLabels;
+    this.classList.toggle('on', showLabels);
+    edgeLbls.attr('visibility', showLabels ? 'visible' : 'hidden');
+  });
+
+  document.getElementById('btn-reset').addEventListener('click', () => {
+    resetHL();
+    sim.alpha(.5).restart();
+    d3.select('#svg').call(d3.zoom().transform, d3.zoomIdentity);
+    if (paths.length) setTimeout(() => hlPath(paths[0].path), 800);
+  });
+}
+</script>
+</body>
+</html>

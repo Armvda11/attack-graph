@@ -1,0 +1,6 @@
+.trivy-cache
+scan_results
+.venv
+output
+.git
+__pycache__

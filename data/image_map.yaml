@@ -1,0 +1,75 @@
+# Mapping service → image Docker pour le scan Trivy.
+#
+# scan_mode:
+#   trivy    → image ou Dockerfile scannable par Trivy
+#   declared → pas de vrai container (Windows kernel-only CVEs), CVEs injectees via LABEL Docker
+#
+# Pour les services "declared", les declared_cves seront ajoutees comme LABEL OCI
+# et lues par scan_bridge.py afin que TOUS les equipements soient couverts.
+
+services:
+  apache2:
+    "2.4.49":
+      image: "httpd:2.4.49"
+      scan_mode: trivy
+
+  log4j-app:
+    "2.14.1":
+      dockerfile: "dockerfiles/log4j-app"
+      scan_mode: trivy
+
+  exim:
+    "4.89":
+      dockerfile: "dockerfiles/mail-exim"
+      scan_mode: trivy
+
+  dovecot:
+    "2.3.7":
+      scan_mode: skip
+
+  mysql:
+    "8.0.26":
+      image: "mysql:8.0.26"
+      scan_mode: trivy
+
+  openssh:
+    "7.4":
+      dockerfile: "dockerfiles/openssh-old"
+      scan_mode: trivy
+
+  spring-app:
+    "2.5.6":
+      dockerfile: "dockerfiles/spring-app"
+      scan_mode: trivy
+
+  smb:
+    "3.1.1":
+      scan_mode: declared
+
+  rdp:
+    "10.0":
+      scan_mode: declared
+
+  ldap:
+    "3.0":
+      dockerfile: "dockerfiles/samba-dc"
+      scan_mode: trivy
+
+  kerberos:
+    "5.0":
+      scan_mode: skip
+
+  dns:
+    "9.11":
+      scan_mode: skip
+
+  # CVEs specifiques a des hotes (declarees car Windows kernel-only)
+host_overrides:
+  ws01:
+    declared_cves: [CVE-2021-34527]
+  ws02:
+    declared_cves: []
+  fileserver01:
+    declared_cves: [CVE-2020-0796, CVE-2021-34527]
+  dc01:
+    declared_cves: [CVE-2021-42278]

@@ -1,0 +1,189 @@
+@prefix rdf:  <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix owl:  <http://www.w3.org/2002/07/owl#> .
+@prefix xsd:  <http://www.w3.org/2001/XMLSchema#> .
+@prefix net:  <http://attack-graph.io/ontology/network#> .
+
+# ─────────────────────────────────────────────
+#  Ontologie réseau — attack-graph project
+# ─────────────────────────────────────────────
+
+net:NetworkOntology a owl:Ontology ;
+    rdfs:label "Network Topology Ontology"@fr ;
+    rdfs:comment "Modélise la topologie réseau d'un SI : hôtes, services, zones, vulnérabilités et pare-feux."@fr .
+
+# ── Classes ──────────────────────────────────
+
+net:Host a owl:Class ;
+    rdfs:label "Hôte réseau"@fr ;
+    rdfs:comment "Machine physique ou virtuelle sur le réseau."@fr .
+
+net:NetworkZone a owl:Class ;
+    rdfs:label "Zone réseau"@fr ;
+    rdfs:comment "Segment réseau logique (DMZ, LAN, etc.)."@fr .
+
+net:Service a owl:Class ;
+    rdfs:label "Service réseau"@fr ;
+    rdfs:comment "Service exposé par un hôte (port + protocole + version)."@fr .
+
+net:Vulnerability a owl:Class ;
+    rdfs:label "Vulnérabilité"@fr ;
+    rdfs:comment "CVE affectant un service ou un OS."@fr .
+
+net:FirewallRule a owl:Class ;
+    rdfs:label "Règle de pare-feu"@fr ;
+    rdfs:comment "Règle d'accessibilité réseau entre deux zones."@fr .
+
+net:Credential a owl:Class ;
+    rdfs:label "Credential"@fr ;
+    rdfs:comment "Compte ou secret d'authentification potentiellement compromissible."@fr .
+
+# ── Propriétés d'objet ────────────────────────
+
+net:inZone a owl:ObjectProperty ;
+    rdfs:label "dans la zone"@fr ;
+    rdfs:domain net:Host ;
+    rdfs:range  net:NetworkZone .
+
+net:hasService a owl:ObjectProperty ;
+    rdfs:label "expose le service"@fr ;
+    rdfs:domain net:Host ;
+    rdfs:range  net:Service .
+
+net:hasVulnerability a owl:ObjectProperty ;
+    rdfs:label "a la vulnérabilité"@fr ;
+    rdfs:domain net:Host ;
+    rdfs:range  net:Vulnerability .
+
+net:vulnerableService a owl:ObjectProperty ;
+    rdfs:label "service vulnérable"@fr ;
+    rdfs:domain net:Vulnerability ;
+    rdfs:range  net:Service .
+
+net:reachableFrom a owl:ObjectProperty, owl:TransitiveProperty ;
+    rdfs:label "accessible depuis"@fr ;
+    rdfs:domain net:NetworkZone ;
+    rdfs:range  net:NetworkZone ;
+    rdfs:comment "La zone source peut atteindre la zone destination selon les règles de pare-feu. Propriété transitive : si A→B et B→C alors A→C (inféré par OWL-RL)."@fr .
+
+net:hasFirewallRule a owl:ObjectProperty ;
+    rdfs:label "règle de pare-feu"@fr ;
+    rdfs:domain net:NetworkZone ;
+    rdfs:range  net:FirewallRule .
+
+net:ruleFrom a owl:ObjectProperty ;
+    rdfs:domain net:FirewallRule ;
+    rdfs:range  net:NetworkZone .
+
+net:ruleTo a owl:ObjectProperty ;
+    rdfs:domain net:FirewallRule ;
+    rdfs:range  net:NetworkZone .
+
+# ── Sous-classes de vulnérabilités (hiérarchie OWL) ──────────────────────────
+# Ces sous-classes permettent le raisonnement par subsomption :
+# tout RCEVulnerability est aussi une Vulnerability (inféré par RDFS/OWL-RL).
+
+net:RCEVulnerability a owl:Class ;
+    rdfs:subClassOf net:Vulnerability ;
+    rdfs:label "Vulnérabilité RCE"@fr ;
+    rdfs:comment "Vulnérabilité permettant l'exécution de code arbitraire à distance."@fr .
+
+net:PrivEscVulnerability a owl:Class ;
+    rdfs:subClassOf net:Vulnerability ;
+    rdfs:label "Vulnérabilité d'escalade de privilèges"@fr ;
+    rdfs:comment "Vulnérabilité permettant d'élever ses privilèges sur le système."@fr .
+
+net:CriticalVulnerability a owl:Class ;
+    rdfs:subClassOf net:Vulnerability ;
+    rdfs:label "Vulnérabilité critique"@fr ;
+    rdfs:comment "Vulnérabilité avec score CVSS ≥ 9.0."@fr .
+
+net:AuthBypassVulnerability a owl:Class ;
+    rdfs:subClassOf net:Vulnerability ;
+    rdfs:label "Contournement d'authentification"@fr ;
+    rdfs:comment "Vulnérabilité permettant de contourner les mécanismes d'authentification."@fr .
+
+# ── Propriétés inverses ───────────────────────────────────────────────────────
+
+net:hasHost a owl:ObjectProperty ;
+    rdfs:label "héberge l'hôte"@fr ;
+    owl:inverseOf net:inZone ;
+    rdfs:domain net:NetworkZone ;
+    rdfs:range  net:Host .
+
+net:isExposedBy a owl:ObjectProperty ;
+    rdfs:label "exposée par"@fr ;
+    owl:inverseOf net:hasService ;
+    rdfs:domain net:Service ;
+    rdfs:range  net:Host .
+
+net:isCrownJewel a owl:DatatypeProperty ;
+    rdfs:label "est un crown jewel"@fr ;
+    rdfs:domain net:Host ;
+    rdfs:range  xsd:boolean .
+
+# ── Propriétés de données ──────────────────────
+
+net:ipAddress a owl:DatatypeProperty ;
+    rdfs:domain net:Host ;
+    rdfs:range  xsd:string .
+
+net:operatingSystem a owl:DatatypeProperty ;
+    rdfs:domain net:Host ;
+    rdfs:range  xsd:string .
+
+net:hostLabel a owl:DatatypeProperty ;
+    rdfs:domain net:Host ;
+    rdfs:range  xsd:string .
+
+net:servicePort a owl:DatatypeProperty ;
+    rdfs:domain net:Service ;
+    rdfs:range  xsd:integer .
+
+net:serviceProtocol a owl:DatatypeProperty ;
+    rdfs:domain net:Service ;
+    rdfs:range  xsd:string .
+
+net:serviceVersion a owl:DatatypeProperty ;
+    rdfs:domain net:Service ;
+    rdfs:range  xsd:string .
+
+net:serviceName a owl:DatatypeProperty ;
+    rdfs:domain net:Service ;
+    rdfs:range  xsd:string .
+
+net:cvssScore a owl:DatatypeProperty ;
+    rdfs:domain net:Vulnerability ;
+    rdfs:range  xsd:decimal .
+
+net:cvssVector a owl:DatatypeProperty ;
+    rdfs:domain net:Vulnerability ;
+    rdfs:range  xsd:string .
+
+net:vulnDescription a owl:DatatypeProperty ;
+    rdfs:domain net:Vulnerability ;
+    rdfs:range  xsd:string .
+
+net:vulnType a owl:DatatypeProperty ;
+    rdfs:domain net:Vulnerability ;
+    rdfs:range  xsd:string .
+
+net:privilegeRequired a owl:DatatypeProperty ;
+    rdfs:domain net:Vulnerability ;
+    rdfs:range  xsd:string .
+
+net:privilegeGained a owl:DatatypeProperty ;
+    rdfs:domain net:Vulnerability ;
+    rdfs:range  xsd:string .
+
+net:credType a owl:DatatypeProperty ;
+    rdfs:domain net:Credential ;
+    rdfs:range  xsd:string .
+
+net:credPrivilege a owl:DatatypeProperty ;
+    rdfs:domain net:Credential ;
+    rdfs:range  xsd:string .
+
+net:rulePorts a owl:DatatypeProperty ;
+    rdfs:domain net:FirewallRule ;
+    rdfs:range  xsd:string .

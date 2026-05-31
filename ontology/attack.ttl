@@ -1,0 +1,197 @@
+@prefix rdf:  <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix owl:  <http://www.w3.org/2002/07/owl#> .
+@prefix xsd:  <http://www.w3.org/2001/XMLSchema#> .
+@prefix atk:  <http://attack-graph.io/ontology/attack#> .
+@prefix net:  <http://attack-graph.io/ontology/network#> .
+
+# ─────────────────────────────────────────────
+#  Ontologie d'attaque — attack-graph project
+# ─────────────────────────────────────────────
+
+atk:AttackOntology a owl:Ontology ;
+    rdfs:label "Attack Graph Ontology"@fr ;
+    rdfs:comment "Modélise les graphes d'attaque : états, étapes, chemins, techniques MITRE ATT&CK."@fr .
+
+# ── Classes ──────────────────────────────────
+
+atk:AttackState a owl:Class ;
+    rdfs:label "État d'attaque"@fr ;
+    rdfs:comment "État du système du point de vue de l'attaquant (quels accès il a)."@fr .
+
+atk:AttackStep a owl:Class ;
+    rdfs:label "Étape d'attaque"@fr ;
+    rdfs:comment "Transition entre deux AttackState via une technique et une vulnérabilité."@fr .
+
+atk:AttackPath a owl:Class ;
+    rdfs:label "Chemin d'attaque"@fr ;
+    rdfs:comment "Séquence ordonnée d'AttackStep menant à un crown jewel."@fr .
+
+atk:ATTACKTechnique a owl:Class ;
+    rdfs:label "Technique MITRE ATT&CK"@fr ;
+    rdfs:comment "Technique ou sous-technique du framework MITRE ATT&CK Enterprise."@fr .
+
+# ── Propriétés d'objet ────────────────────────
+
+atk:fromState a owl:ObjectProperty ;
+    rdfs:label "depuis l'état"@fr ;
+    rdfs:domain atk:AttackStep ;
+    rdfs:range  atk:AttackState .
+
+atk:toState a owl:ObjectProperty ;
+    rdfs:label "vers l'état"@fr ;
+    rdfs:domain atk:AttackStep ;
+    rdfs:range  atk:AttackState .
+
+atk:exploitsVuln a owl:ObjectProperty ;
+    rdfs:label "exploite la vulnérabilité"@fr ;
+    rdfs:domain atk:AttackStep ;
+    rdfs:range  net:Vulnerability .
+
+atk:usesATTACKTechnique a owl:ObjectProperty ;
+    rdfs:label "utilise la technique ATT&CK"@fr ;
+    rdfs:domain atk:AttackStep ;
+    rdfs:range  atk:ATTACKTechnique .
+
+atk:targetsHost a owl:ObjectProperty ;
+    rdfs:label "cible l'hôte"@fr ;
+    rdfs:domain atk:AttackStep ;
+    rdfs:range  net:Host .
+
+atk:sourceHost a owl:ObjectProperty ;
+    rdfs:label "hôte source"@fr ;
+    rdfs:domain atk:AttackStep ;
+    rdfs:range  net:Host .
+
+atk:onHost a owl:ObjectProperty ;
+    rdfs:label "sur l'hôte"@fr ;
+    rdfs:domain atk:AttackState ;
+    rdfs:range  net:Host .
+
+atk:pathContainsStep a owl:ObjectProperty ;
+    rdfs:label "contient l'étape"@fr ;
+    rdfs:domain atk:AttackPath ;
+    rdfs:range  atk:AttackStep .
+
+atk:pathTarget a owl:ObjectProperty ;
+    rdfs:label "cible du chemin"@fr ;
+    rdfs:domain atk:AttackPath ;
+    rdfs:range  net:Host .
+
+# ── Fermeture transitive des états d'attaque ────────────────────────────────────
+# OWL-RL infère : si A attackLeadsTo B et B attackLeadsTo C alors A attackLeadsTo C.
+# Cela représente la clôture transitive de l'accessibilité attaquant dans le graphe.
+
+atk:attackLeadsTo a owl:ObjectProperty, owl:TransitiveProperty ;
+    rdfs:label "mène à l'état"@fr ;
+    rdfs:domain atk:AttackState ;
+    rdfs:range  atk:AttackState ;
+    rdfs:comment "Relation transitive entre états d'attaque. Permet de répondre à : l'état X est-il atteignable depuis l'état initial ? (SPARQL + OWL-RL)."@fr .
+
+# Propriétés inverses
+atk:isTargetedBy a owl:ObjectProperty ;
+    rdfs:label "est ciblé par"@fr ;
+    owl:inverseOf atk:targetsHost ;
+    rdfs:domain net:Host ;
+    rdfs:range  atk:AttackStep .
+
+atk:isSourceOf a owl:ObjectProperty ;
+    rdfs:label "est source de"@fr ;
+    owl:inverseOf atk:sourceHost ;
+    rdfs:domain net:Host ;
+    rdfs:range  atk:AttackStep .
+
+# ── Sous-classes de sévérité d'étapes d'attaque ──────────────────────────────
+# Permettent de classifier les étapes par sévérité via OWL-RL.
+
+atk:CriticalStep a owl:Class ;
+    rdfs:subClassOf atk:AttackStep ;
+    rdfs:label "Étape critique"@fr ;
+    rdfs:comment "Étape d'attaque exploitant une vulnérabilité de CVSS ≥ 9.0."@fr .
+
+atk:PrivEscStep a owl:Class ;
+    rdfs:subClassOf atk:AttackStep ;
+    rdfs:label "Étape d'escalade de privilèges"@fr .
+
+atk:LateralMovementStep a owl:Class ;
+    rdfs:subClassOf atk:AttackStep ;
+    rdfs:label "Étape de mouvement latéral"@fr .
+
+atk:InitialAccessStep a owl:Class ;
+    rdfs:subClassOf atk:AttackStep ;
+    rdfs:label "Étape d'accès initial"@fr .
+
+# ── Propriétés de données ──────────────────────
+
+atk:statePrivilege a owl:DatatypeProperty ;
+    rdfs:label "niveau de privilège"@fr ;
+    rdfs:domain atk:AttackState ;
+    rdfs:range  xsd:string ;
+    rdfs:comment "Niveau d'accès obtenu : none, user, local_admin, domain_admin."@fr .
+
+atk:stateId a owl:DatatypeProperty ;
+    rdfs:domain atk:AttackState ;
+    rdfs:range  xsd:string .
+
+atk:stepId a owl:DatatypeProperty ;
+    rdfs:domain atk:AttackStep ;
+    rdfs:range  xsd:string .
+
+atk:stepOrder a owl:DatatypeProperty ;
+    rdfs:label "ordre dans le chemin"@fr ;
+    rdfs:domain atk:AttackStep ;
+    rdfs:range  xsd:integer .
+
+atk:stepDescription a owl:DatatypeProperty ;
+    rdfs:label "description"@fr ;
+    rdfs:domain atk:AttackStep ;
+    rdfs:range  xsd:string .
+
+atk:cvssScore a owl:DatatypeProperty ;
+    rdfs:label "score CVSS de l'étape"@fr ;
+    rdfs:domain atk:AttackStep ;
+    rdfs:range  xsd:decimal .
+
+atk:exploitProbability a owl:DatatypeProperty ;
+    rdfs:label "probabilité d'exploitation"@fr ;
+    rdfs:domain atk:AttackStep ;
+    rdfs:range  xsd:decimal ;
+    rdfs:comment "Probabilité d'exploitation calculée depuis le vecteur CVSS 3.x (AV × AC × PR × UI, normalisée à [0,1])."@fr .
+
+atk:riskScore a owl:DatatypeProperty ;
+    rdfs:label "score de risque"@fr ;
+    rdfs:domain atk:AttackPath ;
+    rdfs:range  xsd:decimal .
+
+atk:pathLength a owl:DatatypeProperty ;
+    rdfs:label "longueur du chemin"@fr ;
+    rdfs:domain atk:AttackPath ;
+    rdfs:range  xsd:integer .
+
+atk:pathId a owl:DatatypeProperty ;
+    rdfs:domain atk:AttackPath ;
+    rdfs:range  xsd:string .
+
+atk:isCritical a owl:DatatypeProperty ;
+    rdfs:label "est un nœud critique (chokepoint)"@fr ;
+    rdfs:domain net:Host ;
+    rdfs:range  xsd:boolean .
+
+atk:criticalityScore a owl:DatatypeProperty ;
+    rdfs:label "score de criticité"@fr ;
+    rdfs:domain net:Host ;
+    rdfs:range  xsd:decimal .
+
+# ── ATTACKTechnique properties ────────────────
+
+atk:techniqueId a owl:DatatypeProperty ;
+    rdfs:domain atk:ATTACKTechnique ;
+    rdfs:range  xsd:string .
+
+atk:techniqueName a owl:DatatypeProperty ;
+    rdfs:domain atk:ATTACKTechnique ;
+    rdfs:range  xsd:string .
+
+atk:techniqueTactic a owl:DatatypeProperty ;
+    rdfs:domain atk:ATTACKTechnique ;
+    rdfs:range  xsd:string .
